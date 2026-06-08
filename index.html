@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 抽籤轉盤機器人</title>
+    <!-- Tailwind CSS 引入 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide 圖標 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a;
+        }
+        /* 滾動條美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-indigo-500 to-purple-500 p-2 rounded-xl text-white shadow-lg shadow-indigo-500/30">
+                <i data-lucide="bot" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-black text-lg tracking-wider bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+                    AI 抽籤轉盤機器人
+                </h1>
+                <p class="text-xs text-slate-400">智慧對話生成 • 物理擬真轉動 • 趣味音效</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button id="btn-sound-toggle" class="p-2 hover:bg-slate-800 rounded-lg text-slate-300 transition-colors" title="切換音效">
+                <i data-lucide="volume-2" id="icon-sound" class="w-5 h-5"></i>
+            </button>
+            <span class="text-xs bg-slate-800 px-3 py-1.5 rounded-full text-indigo-300 border border-indigo-500/20 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                機器人已連線
+            </span>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-hidden">
+        
+        <!-- 左側：AI 機器人對話區與手動編輯 (5/12) -->
+        <div class="lg:col-span-5 flex flex-col space-y-6 h-full max-h-[calc(100vh-120px)]">
+            
+            <!-- AI 對話面板 -->
+            <div class="bg-slate-900/50 border border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xl flex-1 min-h-[350px]">
+                <!-- 面板頭部 -->
+                <div class="px-4 py-3 bg-slate-800/50 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="relative flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
+                        </span>
+                        <h2 class="font-bold text-sm text-slate-200">與 AI 幸運助手聊天</h2>
+                    </div>
+                    <span class="text-xs text-slate-400">輸入指令，自動更換轉盤選項！</span>
+                </div>
+
+                <!-- 訊息展示區 -->
+                <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 text-sm flex flex-col">
+                    <!-- 機器人歡迎訊息 -->
+                    <div class="flex items-start space-x-2.5 max-w-[85%]">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0 text-white font-bold">
+                            助
+                        </div>
+                        <div class="bg-slate-800 text-slate-200 p-3 rounded-2xl rounded-tl-none leading-relaxed shadow">
+                            哈囉！我是你的幸運抽籤助理。你可以直接對我說：
+                            <div class="mt-2 space-y-1 text-xs text-indigo-300 font-medium">
+                                <button onclick="quickSuggest('幫我決定今天晚餐吃什麼')" class="block w-full text-left p-1.5 hover:bg-slate-700/50 rounded transition">👉 「幫我決定今天晚餐吃什麼」</button>
+                                <button onclick="quickSuggest('我想玩真心話大冒險的處罰項目')" class="block w-full text-left p-1.5 hover:bg-slate-700/50 rounded transition">👉 「我想玩真心話大冒險的處罰項目」</button>
+                                <button onclick="quickSuggest('快速生成數字 1 到 6')" class="block w-full text-left p-1.5 hover:bg-slate-700/50 rounded transition">👉 「快速生成數字 1 到 6」</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 輸入區 -->
+                <div class="p-3 border-t border-slate-800 bg-slate-900/90 flex gap-2">
+                    <input id="chat-input" type="text" placeholder="對機器人說些什麼... (例如: 飲料推薦)" 
+                           class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-500" />
+                    <button id="btn-send-chat" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center justify-center shadow-lg shadow-indigo-600/20 shrink-0">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 手動管理選項 -->
+            <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-4 flex flex-col space-y-3 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-sm text-slate-200 flex items-center gap-1.5">
+                        <i data-lucide="list-todo" class="w-4 h-4 text-indigo-400"></i> 手動調整選項
+                    </h3>
+                    <span id="options-count" class="text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md">6 個項目</span>
+                </div>
+                <!-- 快捷新增 -->
+                <div class="flex gap-2">
+                    <input id="new-option-input" type="text" placeholder="手動輸入新選項..." 
+                           class="flex-1 bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                    <button id="btn-add-option" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                        新增
+                    </button>
+                </div>
+                <!-- 選項列表 -->
+                <div id="options-list-container" class="max-h-[140px] overflow-y-auto border border-slate-800 bg-slate-950/40 rounded-xl p-2 space-y-1">
+                    <!-- 動態生成選項 -->
+                </div>
+                <!-- 預設主題 -->
+                <div class="pt-1">
+                    <span class="text-[11px] text-slate-500 block mb-1">熱門預設主題</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="loadPreset('dinner')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/50">🍱 吃什麼</button>
+                        <button onclick="loadPreset('yesno')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/50">❓ 是與否</button>
+                        <button onclick="loadPreset('numbers')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/50">🔢 數字1-8</button>
+                        <button onclick="loadPreset('punish')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition border border-slate-700/50">💀 大冒險</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 右側：轉盤本體與中獎結果 (7/12) -->
+        <div class="lg:col-span-7 flex flex-col items-center justify-center space-y-6 bg-slate-900/30 border border-slate-800/80 rounded-3xl p-6 relative overflow-hidden min-h-[450px]">
+            
+            <!-- 背景發光特效 -->
+            <div class="absolute w-[350px] h-[350px] bg-indigo-500/5 blur-[80px] rounded-full pointer-events-none -top-10 -left-10"></div>
+            <div class="absolute w-[350px] h-[350px] bg-purple-500/5 blur-[80px] rounded-full pointer-events-none -bottom-10 -right-10"></div>
+
+            <!-- 轉盤主體容器 -->
+            <div class="relative flex items-center justify-center shrink-0">
+                
+                <!-- 頂部指針 (向下的三角形，精美發光) -->
+                <div class="absolute -top-3 z-30 drop-shadow-[0_4px_10px_rgba(239,68,68,0.5)]">
+                    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M20 34L35 8H5L20 34Z" fill="#ef4444" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+                        <circle cx="20" cy="12" r="4" fill="#ffffff" />
+                    </svg>
+                </div>
+
+                <!-- 轉盤的外圈裝飾 -->
+                <div class="p-3 bg-slate-800/80 rounded-full border-4 border-slate-700 shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-sm relative">
+                    <!-- 外圈閃爍小燈 (用 CSS 動畫模擬) -->
+                    <div class="absolute inset-0 rounded-full border-2 border-dashed border-yellow-400/30 animate-[spin_60s_linear_infinite] pointer-events-none"></div>
+                    
+                    <!-- 畫布 Canvas -->
+                    <canvas id="wheel-canvas" width="420" height="420" class="rounded-full select-none max-w-full h-auto"></canvas>
+                </div>
+
+                <!-- 轉盤中心的啟動按鈕 -->
+                <button id="btn-spin" class="absolute w-20 h-20 bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 rounded-full border-4 border-slate-900 shadow-[0_10px_25px_rgba(99,102,241,0.5)] flex flex-col items-center justify-center hover:scale-105 active:scale-95 transition-all duration-150 z-20 group">
+                    <span class="text-white font-black tracking-widest text-base group-hover:animate-pulse">SPIN</span>
+                    <span class="text-[9px] text-indigo-200 -mt-1 font-semibold">按下開始</span>
+                </button>
+            </div>
+
+            <!-- 歷史紀錄與狀態 -->
+            <div class="w-full max-w-md">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-3.5 h-3.5 text-indigo-400"></i> 最近抽中紀錄
+                    </span>
+                    <button id="btn-clear-history" class="text-[11px] text-slate-500 hover:text-slate-300 transition">清除</button>
+                </div>
+                <div id="history-container" class="bg-slate-950/40 border border-slate-800/60 rounded-xl p-3 min-h-[50px] flex flex-wrap gap-1.5 items-center justify-start text-xs text-slate-400">
+                    <span class="text-slate-600 italic">尚無抽籤紀錄，快按下 SPIN 轉動吧！</span>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 中獎彈出視窗 (客製化 Modal) -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-all duration-300 p-4">
+        <!-- 粒子特效 Canvas (撒花效果) -->
+        <canvas id="confetti-canvas" class="absolute inset-0 pointer-events-none z-10"></canvas>
+
+        <div class="bg-slate-900 border border-indigo-500/30 rounded-3xl p-8 max-w-sm w-full text-center relative z-20 shadow-[0_0_50px_rgba(99,102,241,0.25)] transform scale-90 transition-all duration-300" id="result-modal-content">
+            <div class="w-20 h-20 mx-auto mb-4 bg-gradient-to-tr from-yellow-400 to-amber-500 rounded-2xl flex items-center justify-center shadow-lg shadow-amber-500/20 text-white animate-bounce">
+                <i data-lucide="trophy" class="w-10 h-10"></i>
+            </div>
+            <h4 class="text-slate-400 text-sm font-semibold tracking-wider mb-1 uppercase">恭喜抽出幸運結果</h4>
+            <div id="result-text" class="text-3xl font-black text-transparent bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 bg-clip-text py-2 truncate">
+                牛肉麵
+            </div>
+            <p id="result-bot-comment" class="text-slate-400 text-xs italic mt-2 px-4 py-2 bg-slate-800/50 rounded-lg">
+                「這看起來太讚了！簡集是本日完美選擇！」
+            </p>
+            <div class="mt-6 flex gap-3">
+                <button id="btn-close-modal" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-sm font-semibold transition-all">
+                    收下結果
+                </button>
+                <button id="btn-spin-again" class="flex-1 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-indigo-600/20">
+                    再轉一次
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 腳部宣告 -->
+    <footer class="border-t border-slate-900 py-3 text-center text-xs text-slate-600 bg-slate-950/50 shrink-0">
+        AI 抽籤轉盤機器人 • 手工精製物理引擎與音訊合成技術
+    </footer>
+
+    <!-- 核心運作腳本 -->
+    <script>
+        // --- 1. 初始化與全域變數 ---
+        const apiKey = ""; // Canvas 運行環境將在後端自動代入，無需手動填寫。
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'wheel-bot';
+
+        // 預設選項庫與顏色板
+        const colorPalette = [
+            '#6366f1', '#a855f7', '#ec4899', '#f43f5e', 
+            '#eab308', '#22c55e', '#06b6d4', '#3b82f6'
+        ];
+
+        // 設定糖果抽籤的初始選項 (3個5顆、3個3顆、1個10顆、3個1顆，交錯排列以求美觀)
+        let options = [
+            "5顆糖果", "3顆糖果", "1顆糖果", 
+            "5顆糖果", "3顆糖果", "1顆糖果", 
+            "10顆糖果", 
+            "5顆糖果", "3顆糖果", "1顆糖果"
+        ];
+        
+        // 轉盤狀態
+        let currentAngle = 0;
+        let isSpinning = false;
+        let spinVelocity = 0;
+        let friction = 0.955; // 物理摩擦力 (已從 0.985 降至 0.955，大幅加快減速過程，縮減旋轉時間至約 2.5 秒)
+        let soundEnabled = true;
+
+        // 歷史紀錄
+        let historyList = [];
+
+        // DOM 元素獲取
+        const canvas = document.getElementById('wheel-canvas');
+        const ctx = canvas.getContext('2d');
+        const btnSpin = document.getElementById('btn-spin');
+        const optionsListContainer = document.getElementById('options-list-container');
+        const optionsCountText = document.getElementById('options-count');
+        const newOptionInput = document.getElementById('new-option-input');
+        const btnAddOption = document.getElementById('btn-add-option');
+        const btnSoundToggle = document.getElementById('btn-sound-toggle');
+        const iconSound = document.getElementById('icon-sound');
+        const chatInput = document.getElementById('chat-input');
+        const btnSendChat = document.getElementById('btn-send-chat');
+        const chatMessages = document.getElementById('chat-messages');
+        const resultModal = document.getElementById('result-modal');
+        const resultModalContent = document.getElementById('result-modal-content');
+        const resultText = document.getElementById('result-text');
+        const resultBotComment = document.getElementById('result-bot-comment');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnSpinAgain = document.getElementById('btn-spin-again');
+        const historyContainer = document.getElementById('history-container');
+        const btnClearHistory = document.getElementById('btn-clear-history');
+
+        // --- 2. 音效生成器 (Web Audio API) ---
+        // 避免下載外部音訊，直接用合成器製造滴答聲
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // 撥放滴答音效
+        function playTickSound(frequency = 600, duration = 0.05) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'triangle'; // 軟和的三角波
+                osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.error("Audio playback error:", e);
+            }
+        }
+
+        // 撥放獲勝音效 (簡單的和弦琶音)
+        function playWinSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+                
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    
+                    gain.gain.setValueAtTime(0.1, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.4);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.4);
+                });
+            } catch (e) {}
+        }
+
+        // --- 3. 轉盤渲染引擎 (Canvas) ---
+        function drawWheel() {
+            const size = canvas.width;
+            const center = size / 2;
+            const radius = center - 10;
+            const totalSlices = options.length;
+            const sliceAngle = (2 * Math.PI) / totalSlices;
+
+            ctx.clearRect(0, 0, size, size);
+
+            if (totalSlices === 0) {
+                // 繪製空轉盤提示
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(center, center, radius, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.fillStyle = '#64748b';
+                ctx.font = 'bold 18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('請新增選項！', center, center);
+                return;
+            }
+
+            options.forEach((opt, idx) => {
+                const angle = currentAngle + idx * sliceAngle;
+                
+                // 1. 繪製圓弧扇形
+                ctx.fillStyle = colorPalette[idx % colorPalette.length];
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, angle, angle + sliceAngle);
+                ctx.closePath();
+                ctx.fill();
+
+                // 2. 繪製精緻的白色分割線
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // 3. 繪製文字
+                ctx.save();
+                ctx.translate(center, center);
+                // 旋轉至扇形中間角度
+                ctx.rotate(angle + sliceAngle / 2);
+                
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                // 根據文字長度或扇形大小調整字體大小
+                const fontSize = totalSlices > 12 ? '11px' : totalSlices > 8 ? '13px' : '15px';
+                ctx.font = `900 ${fontSize} sans-serif`;
+                
+                // 文字陰影增強易讀性
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+                ctx.shadowBlur = 4;
+                ctx.fillStyle = '#ffffff';
+                
+                // 限制文字不要超出圓盤
+                const textX = radius - 25;
+                const truncatedText = opt.length > 8 ? opt.substring(0, 7) + '..' : opt;
+                ctx.fillText(truncatedText, textX, 0);
+                
+                ctx.restore();
+            });
+
+            // 4. 繪製轉盤外圈高質感亮面邊框
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(center, center, radius, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
+
+        // --- 4. 旋轉物理演算法 ---
+        let lastTickAngle = 0;
+        function spinUpdate() {
+            if (!isSpinning) return;
+
+            currentAngle += spinVelocity;
+            spinVelocity *= friction; // 模擬摩擦力
+
+            // 判斷是否需要撥放「滴答」聲 (指針經過扇形分界點)
+            const sliceAngle = (2 * Math.PI) / options.length;
+            // 計算目前角度通過了多少個扇形
+            const currentTickIndex = Math.floor(currentAngle / sliceAngle);
+            const lastTickIndex = Math.floor(lastTickAngle / sliceAngle);
+            
+            if (currentTickIndex !== lastTickIndex) {
+                // 隨著速度減慢，滴答聲調調變低
+                const speedFactor = Math.min(1, spinVelocity / 0.3);
+                playTickSound(300 + (speedFactor * 300), 0.04);
+            }
+            lastTickAngle = currentAngle;
+
+            drawWheel();
+
+            // 當速度小於極小值，停止旋轉並判定結果
+            if (spinVelocity < 0.001) {
+                isSpinning = false;
+                spinVelocity = 0;
+                determineWinner();
+            } else {
+                requestAnimationFrame(spinUpdate);
+            }
+        }
+
+        // 開始旋轉
+        function startSpin() {
+            if (isSpinning || options.length === 0) return;
+            isSpinning = true;
+            
+            // 隨機初始高速度 (0.35 到 0.55 rad/frame)
+            spinVelocity = 0.35 + Math.random() * 0.2;
+            lastTickAngle = currentAngle;
+            
+            // 禁用按鈕防止重複點擊
+            btnSpin.disabled = true;
+            btnSpin.classList.add('opacity-80', 'scale-95');
+
+            spinUpdate();
+        }
+
+        // 決定贏家
+        function determineWinner() {
+            btnSpin.disabled = false;
+            btnSpin.classList.remove('opacity-80', 'scale-95');
+
+            // 頂部指針固定指向最上方角度： 1.5 * Math.PI (也就是 270度)
+            // 我們需要反推哪一個扇形覆蓋了這個角度
+            const totalSlices = options.length;
+            const sliceAngle = (2 * Math.PI) / totalSlices;
+
+            // 將當前旋轉角度標準化至 0 ~ 2*PI 之間
+            let normalizedAngle = currentAngle % (2 * Math.PI);
+            if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+
+            // 計算指針相對於轉盤起始點的逆向弧度
+            let targetAngle = (1.5 * Math.PI) - normalizedAngle;
+            if (targetAngle < 0) targetAngle += 2 * Math.PI;
+
+            // 計算中獎的索引
+            const winningIndex = Math.floor(targetAngle / sliceAngle) % totalSlices;
+            const winner = options[winningIndex];
+
+            // 撥放獲勝音效
+            playWinSound();
+
+            // 寫入紀錄
+            addToHistory(winner);
+
+            // 啟動撒花與 Modal 顯示
+            showResultModal(winner);
+        }
+
+        // --- 5. 噴砂/拉炮特效 (Confetti Particle System) ---
+        let confettiActive = false;
+        let confettiParticles = [];
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        class Confetti {
+            constructor() {
+                this.x = window.innerWidth / 2;
+                this.y = window.innerHeight / 2 + 100;
+                this.size = Math.random() * 8 + 6;
+                this.color = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+                
+                // 往上、左、右噴發的隨機初速度
+                const angle = Math.PI * 1.2 + Math.random() * Math.PI * 0.6; // 往上噴發的扇形區域
+                const speed = Math.random() * 15 + 10;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                
+                this.gravity = 0.3;
+                this.drag = 0.97;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 10 - 5;
+                this.opacity = 1;
+            }
+
+            update() {
+                this.vx *= this.drag;
+                this.vy *= this.drag;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotationSpeed;
+                this.opacity -= 0.012;
+            }
+
+            draw() {
+                confettiCtx.save();
+                confettiCtx.translate(this.x, this.y);
+                confettiCtx.rotate((this.rotation * Math.PI) / 180);
+                confettiCtx.globalAlpha = this.opacity;
+                confettiCtx.fillStyle = this.color;
+                confettiCtx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+                confettiCtx.restore();
+            }
+        }
+
+        function triggerConfetti() {
+            resizeConfettiCanvas();
+            confettiActive = true;
+            confettiParticles = [];
+            for (let i = 0; i < 150; i++) {
+                confettiParticles.push(new Confetti());
+            }
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            if (!confettiActive) return;
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+            confettiParticles.forEach((p, idx) => {
+                p.update();
+                p.draw();
+                if (p.opacity <= 0) {
+                    confettiParticles.splice(idx, 1);
+                }
+            });
+
+            if (confettiParticles.length > 0) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                confettiActive = false;
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        // --- 6. 結果 Modal 視窗與自訂留言 ---
+        function showResultModal(winner) {
+            resultText.innerText = winner;
+            
+            // 機器人講評語錄
+            const commentLibrary = [
+                `「${winner} 絕對是上天最好的安排！快去享受吧！」`,
+                `「轉盤精準選出了 ${winner}，看來這就是命運！🎯」`,
+                `「我也最喜歡 ${winner} 了！今天的幸運之星非你莫屬。✨」`,
+                `「既然抽中了 ${winner}，今天就順從內心的召喚吧！」`,
+                `「嗶嗶！機器人運算指示：立刻執行【${winner}】任務！」`
+            ];
+            resultBotComment.innerText = commentLibrary[Math.floor(Math.random() * commentLibrary.length)];
+
+            // 動畫展示 Modal
+            resultModal.classList.remove('opacity-0', 'pointer-events-none');
+            resultModalContent.classList.remove('scale-90');
+            resultModalContent.classList.add('scale-100');
+
+            triggerConfetti();
+            addBotMessage(`🎉 抽獎結果出爐！恭喜抽中【${winner}】！不滿意的話可以隨時再轉一次喔。`, false);
+        }
+
+        function closeModal() {
+            resultModal.classList.add('opacity-0', 'pointer-events-none');
+            resultModalContent.classList.remove('scale-100');
+            resultModalContent.classList.add('scale-90');
+            confettiActive = false;
+        }
+
+        // --- 7. 手動選項管理區 ---
+        function renderOptions() {
+            optionsListContainer.innerHTML = '';
+            optionsCountText.innerText = `${options.length} 個項目`;
+
+            options.forEach((opt, idx) => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between bg-slate-900/60 hover:bg-slate-800 px-3 py-1.5 rounded-lg text-xs border border-slate-800/80 transition group';
+                
+                // 左側色彩標籤與文字
+                const left = document.createElement('div');
+                left.className = 'flex items-center space-x-2 truncate';
+                
+                const dot = document.createElement('span');
+                dot.className = 'w-2 h-2 rounded-full shrink-0';
+                dot.style.backgroundColor = colorPalette[idx % colorPalette.length];
+                
+                const text = document.createElement('span');
+                text.className = 'truncate text-slate-300';
+                text.innerText = opt;
+                
+                left.appendChild(dot);
+                left.appendChild(text);
+
+                // 右側刪除按鈕
+                const btnDel = document.createElement('button');
+                btnDel.className = 'text-slate-500 hover:text-red-400 p-1 rounded transition opacity-0 group-hover:opacity-100 focus:opacity-100';
+                btnDel.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+                btnDel.onclick = () => removeOption(idx);
+
+                item.appendChild(left);
+                item.appendChild(btnDel);
+                optionsListContainer.appendChild(item);
+            });
+
+            lucide.createIcons();
+            drawWheel();
+        }
+
+        // 避免與現有 options 合併衝突，手動新增時仍可使用
+        function addOption(text) {
+            const trimmed = text.trim();
+            if (!trimmed) return;
+            if (options.length >= 24) {
+                addBotMessage("⚠️ 轉盤選項上限為 24 個，以免扇形太小看不清喔！", false);
+                return;
+            }
+            options.push(trimmed);
+            renderOptions();
+            newOptionInput.value = '';
+        }
+
+        function removeOption(index) {
+            if (options.length <= 2) {
+                addBotMessage("⚠️ 轉盤至少需要保留 2 個選項才能進行抽籤喔！", false);
+                return;
+            }
+            options.splice(index, 1);
+            renderOptions();
+        }
+
+        // --- 8. 預設主題集 ---
+        const presets = {
+            dinner: ["火鍋", "壽司", "義大利麵", "牛肉麵", "麥當勞", "鹽酥雞", "健康餐盒", "滷肉飯"],
+            yesno: ["沒錯！去吧", "絕對不要", "再考慮五分鐘", "明天再說", "由天決定", "問就是去"],
+            numbers: ["1", "2", "3", "4", "5", "6", "7", "8"],
+            punish: ["真心話：說出最近的糗事", "大冒險：模仿大猩猩走路10秒", "真心話：說出在場最欣賞誰", "大冒險：喝完一杯溫水", "真心話：分享初戀的故事", "大冒險：現場做10下伏地挺身"]
+        };
+
+        function loadPreset(key) {
+            if (presets[key]) {
+                options = [...presets[key]];
+                renderOptions();
+                addBotMessage(`📦 已成功載入「${getPresetName(key)}」預設主題！`, false);
+            }
+        }
+
+        function getPresetName(key) {
+            switch(key) {
+                case 'dinner': return '午晚餐吃啥';
+                case 'yesno': return '是與否/猶豫不決';
+                case 'numbers': return '數字 1 至 8';
+                case 'punish': return '真心話大冒險';
+                default: return '自訂主題';
+            }
+        }
+
+        // --- 9. 歷史紀錄維護 ---
+        function addToHistory(item) {
+            historyList.unshift(item); // 最新中獎插到最前
+            if (historyList.length > 5) historyList.pop(); // 只留 5 筆記錄
+            renderHistory();
+        }
+
+        function renderHistory() {
+            historyContainer.innerHTML = '';
+            if (historyList.length === 0) {
+                historyContainer.innerHTML = '<span class="text-slate-600 italic">尚無抽籤紀錄，快按下 SPIN 轉動吧！</span>';
+                return;
+            }
+
+            historyList.forEach((hist) => {
+                const tag = document.createElement('span');
+                tag.className = 'px-2.5 py-1 bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 rounded-lg font-medium';
+                tag.innerText = hist;
+                historyContainer.appendChild(tag);
+            });
+        }
+
+        // --- 10. AI 機器人智能對話核心 (Gemini 2.5 Flash) ---
+        function addBotMessage(text, isUser = false) {
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex items-start space-x-2.5 max-w-[85%] ${isUser ? 'self-end flex-row-reverse space-x-reverse' : ''}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = `w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold ${isUser ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-300'}`;
+            avatar.innerText = isUser ? '我' : '助';
+
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 rounded-2xl leading-relaxed shadow ${
+                isUser 
+                ? 'bg-indigo-600 text-white rounded-tr-none' 
+                : 'bg-slate-800 text-slate-200 rounded-tl-none'
+            }`;
+            bubble.innerText = text;
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(bubble);
+            chatMessages.appendChild(wrapper);
+
+            // 自動滾動到底部
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // 快速指令填充
+        function quickSuggest(text) {
+            chatInput.value = text;
+            handleUserMessage();
+        }
+
+        // 呼叫 Gemini 2.5 Flash 進行語意分析與選項生成
+        async function askGemini(promptText) {
+            // 建置專門回傳 JSON 的系統提示詞
+            const systemPrompt = `你是一個幽默貼心的「抽籤轉盤機器人助手」。使用繁體中文。
+使用者會告訴你他們想決定的事物、想玩的遊戲、想抽的獎項或想建立的清單。
+你的任務是：
+1. 分析使用者的需求。
+2. 設計一個極具創意、有趣且契合主題的轉盤選項清單（項目數量介於 4 到 16 個之間）。
+3. 回覆一段溫馨有趣、簡短的對答字句。
+4. 必須嚴格輸出 JSON 格式，其中包含 "reply" (你的幽默回覆字句，字數請控制在50字內) 與 "options" (字串陣列，代表你要自動套用到轉盤上的选项)。
+
+JSON範例格式如下：
+{
+  "reply": "好的！幫你準備了頂級日式壽司派對轉盤，轉到哪一盤就吃哪一盤！🍣",
+  "options": ["黑鮪魚大腹", "炙燒鮭魚肚", "甜蝦握壽司", "海膽軍艦", "玉子燒握壽司", "鰻魚飯小碗"]
+}`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            reply: { type: "STRING" },
+                            options: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            }
+                        },
+                        required: ["reply"]
+                    }
+                }
+            };
+
+            // 實作指數型退避 (Exponential Backoff) 以應對 API 限制
+            let delay = 1000;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                    
+                    const data = await response.json();
+                    return JSON.parse(data.candidates[0].content.parts[0].text);
+                } catch (err) {
+                    if (i === 4) throw err; // 最後一次重試失敗
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; // 時間加倍
+                }
+            }
+        }
+
+        // 處理使用者送出的聊天訊息
+        async function handleUserMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            addBotMessage(text, true); // 用戶端訊息
+            chatInput.value = '';
+
+            // 顯示正在輸入中的預載狀態
+            const loadingMsg = document.createElement('div');
+            loadingMsg.className = "flex items-start space-x-2.5 max-w-[85%] animate-pulse";
+            loadingMsg.innerHTML = `
+                <div class="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center shrink-0 font-bold">助</div>
+                <div class="bg-slate-800/60 text-slate-400 p-3 rounded-2xl rounded-tl-none text-xs italic">
+                    AI 正在為您客製化轉盤選項中... 💡
+                </div>
+            `;
+            chatMessages.appendChild(loadingMsg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const result = await askGemini(text);
+                
+                // 移除 loading
+                chatMessages.removeChild(loadingMsg);
+
+                // 呈現機器人的回答
+                addBotMessage(result.reply, false);
+
+                // 如果有回傳選項，進行更新
+                if (result.options && Array.isArray(result.options) && result.options.length > 0) {
+                    options = result.options;
+                    renderOptions();
+                    
+                    // 特效提示使用者轉盤已更新
+                    canvas.classList.add('animate-pulse');
+                    setTimeout(() => canvas.classList.remove('animate-pulse'), 1000);
+                }
+
+            } catch (err) {
+                console.error(err);
+                chatMessages.removeChild(loadingMsg);
+                addBotMessage("抱歉，我剛剛腦袋打結了。你可以再試一次，或者先使用預設主題喔！🔌", false);
+            }
+        }
+
+        // --- 11. 事件監聽設定 ---
+        btnSpin.addEventListener('click', startSpin);
+        
+        btnSendChat.addEventListener('click', handleUserMessage);
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') handleUserMessage();
+        });
+
+        btnAddOption.addEventListener('click', () => {
+            addOption(newOptionInput.value);
+        });
+        newOptionInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') addOption(newOptionInput.value);
+        });
+
+        btnSoundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            if (soundEnabled) {
+                iconSound.setAttribute('data-lucide', 'volume-2');
+                btnSoundToggle.classList.remove('text-slate-500');
+                btnSoundToggle.classList.add('text-slate-300');
+                playTickSound(800, 0.05); // 測試滴答
+            } else {
+                iconSound.setAttribute('data-lucide', 'volume-x');
+                btnSoundToggle.classList.remove('text-slate-300');
+                btnSoundToggle.classList.add('text-slate-500');
+            }
+            lucide.createIcons();
+        });
+
+        btnCloseModal.addEventListener('click', closeModal);
+        btnSpinAgain.addEventListener('click', () => {
+            closeModal();
+            setTimeout(startSpin, 300); // 延遲一下自動再轉
+        });
+
+        btnClearHistory.addEventListener('click', () => {
+            historyList = [];
+            renderHistory();
+        });
+
+        // 響應式調整畫布尺寸 (確保手機版流暢且不破圖)
+        function adaptCanvas() {
+            const container = canvas.parentElement;
+            const containerWidth = container.clientWidth;
+            // 根據寬度在 320px 到 420px 之間動態調節
+            const finalSize = Math.max(280, Math.min(420, containerWidth - 30));
+            canvas.style.width = `${finalSize}px`;
+            canvas.style.height = `${finalSize}px`;
+        }
+
+        window.addEventListener('resize', () => {
+            adaptCanvas();
+            if (confettiActive) resizeConfettiCanvas();
+        });
+
+        // --- 12. 網頁載入完成後的初始化 ---
+        window.onload = function() {
+            lucide.createIcons();
+            renderOptions();
+            adaptCanvas();
+        }
+    </script>
+</body>
+</html>
